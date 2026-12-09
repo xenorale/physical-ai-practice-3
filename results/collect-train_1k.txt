@@ -1,0 +1,11 @@
+[collect_data] Episode 100/1000 saved | attempts: 100 | SR: 100.0% | avg_len: 45
+[collect_data] Episode 200/1000 saved | attempts: 201 | SR: 99.5% | avg_len: 45
+[collect_data] Episode 300/1000 saved | attempts: 304 | SR: 98.7% | avg_len: 44
+[collect_data] Episode 400/1000 saved | attempts: 404 | SR: 99.0% | avg_len: 44
+[collect_data] Episode 500/1000 saved | attempts: 506 | SR: 98.8% | avg_len: 44
+[collect_data] Episode 600/1000 saved | attempts: 607 | SR: 98.8% | avg_len: 44
+[collect_data] Episode 700/1000 saved | attempts: 707 | SR: 99.0% | avg_len: 44
+[collect_data] Episode 800/1000 saved | attempts: 808 | SR: 99.0% | avg_len: 44
+[collect_data] Episode 900/1000 saved | attempts: 909 | SR: 99.0% | avg_len: 44
+[collect_data] Episode 1000/1000 saved | attempts: 1009 | SR: 99.1% | avg_len: 45
+[collect_data] Done. Saved 1000 episodes (lerobot) to dataset/train_1k/ за 311s

@@ -1,0 +1,10 @@
+{
+  "seed": 37,
+  "waypoints": [
+    {"position": [0.487, -0.010, 0.53], "open": true, "steps": 26},
+    {"position": [0.487, -0.010, 0.425], "open": true, "steps": 24},
+    {"position": [0.487, -0.010, 0.425], "open": false, "steps": 18},
+    {"position": [0.487, -0.010, 0.59], "open": false, "steps": 24},
+    {"position": [0.338, 0.025, 0.55], "open": false, "steps": 40}
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "datasets": {
+    "pilot": {
+      "episodes": 5,
+      "frames": 276,
+      "fps": 20,
+      "bytes": 201746
+    },
+    "train_1k": {
+      "episodes": 1000,
+      "frames": 44944,
+      "fps": 20,
+      "bytes": 25516188
+    },
+    "train_10k": {
+      "episodes": 10000,
+      "frames": 456149,
+      "fps": 20,
+      "bytes": 259162884
+    },
+    "eval": {
+      "episodes": 200,
+      "frames": 9710,
+      "fps": 20,
+      "bytes": 5475459
+    }
+  },
+  "models": {
+    "bc_1k": {
+      "epochs": 100,
+      "last_train_mse": 0.002182512544095516,
+      "last_eval_mse": 0.03803125396370888,
+      "best_eval_mse": 0.036119818687438965,
+      "best_epoch": 96,
+      "episodes": 50,
+      "successes": 40,
+      "success_rate": 0.8,
+      "median_success_steps": 65.0,
+      "failure_reasons": {
+        "cube dropped after lift": 9,
+        "target not reached": 1
+      },
+      "common_eval_mse": 0.03613003080540042
+    },
+    "bc_10k": {
+      "epochs": 100,
+      "last_train_mse": 0.001718804705888033,
+      "last_eval_mse": 0.01818251423537731,
+      "best_eval_mse": 0.01806376688182354,
+      "best_epoch": 97,
+      "episodes": 50,
+      "successes": 47,
+      "success_rate": 0.94,
+      "median_success_steps": 78,
+      "failure_reasons": {
+        "cube dropped after lift": 3
+      },
+      "common_eval_mse": 0.024875228049619127
+    },
+    "rl_expert": {
+      "episodes": 50,
+      "successes": 49,
+      "success_rate": 0.98,
+      "median_success_steps": 27,
+      "failure_reasons": {
+        "cube not lifted": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# Для NVIDIA установите CUDA-варианты torch и torchvision перед этим файлом.
+torch==2.10.0
+torchvision==0.25.0
+mujoco==3.11.0
+lerobot==0.4.4
+timm==1.0.28
+numpy==2.2.6
+tensorboard==2.22.0
+matplotlib==3.10.6
+pyarrow>=21
+pytest>=8
+protobuf>=6.33.6,<7
