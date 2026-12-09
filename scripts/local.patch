@@ -1,0 +1,255 @@
+diff --git a/dataset_cache.py b/dataset_cache.py
+new file mode 100644
+index 0000000..ca44a3b
+--- /dev/null
++++ b/dataset_cache.py
+@@ -0,0 +1,36 @@
++"""Последовательное чтение LeRobot v3 из видео и Parquet для обучения."""
++
++import json
++from pathlib import Path
++
++import av
++import numpy as np
++import pyarrow.parquet as pq
++import torch
++
++
++def read_dataset(root: Path) -> tuple[torch.Tensor, torch.Tensor]:
++    with (root / "meta" / "info.json").open(encoding="utf-8") as file:
++        info = json.load(file)
++    if info["codebase_version"] != "v3.0":
++        raise ValueError("Ожидается LeRobot v3.0")
++
++    camera = "observation.images.front"
++    shape = info["features"][camera]["shape"]
++    total = info["total_frames"]
++    images = np.empty((total, *shape), dtype=np.uint8)
++    index = 0
++    for video in sorted((root / "videos" / camera).glob("chunk-*/*.mp4")):
++        with video.open("rb") as file, av.open(file) as container:
++            for frame in container.decode(video=0):
++                if index == total:
++                    raise ValueError(f"{root}: в видео больше кадров, чем в метаданных")
++                images[index] = frame.to_ndarray(format="rgb24")
++                index += 1
++
++    tables = pq.read_table(root / "data", columns=["index", "action"])
++    tables = tables.sort_by("index")
++    if index != total or not np.array_equal(tables["index"].to_numpy(), np.arange(total)):
++        raise ValueError(f"{root}: число кадров не совпадает с индексами действий")
++    actions = np.asarray(tables["action"].to_pylist(), dtype=np.float32)
++    return torch.from_numpy(images), torch.from_numpy(actions)
+diff --git a/env.py b/env.py
+index 6770d2d..e8db1bd 100644
+--- a/env.py
++++ b/env.py
+@@ -1,6 +1,6 @@
+ """PandaPickCube environment: MuJoCo Menagerie Franka Panda + куб + камера на гриппере."""
+ 
+-import os
++from pathlib import Path
+ from typing import Optional
+ 
+ import mujoco
+@@ -9,7 +9,7 @@ import numpy as np
+ 
+ from rollout_diagnostics import classify_rollout_failure
+ 
+-SCENE_XML = os.path.join(os.path.dirname(__file__), "assets", "scene.xml")
++ASSETS = Path(__file__).resolve().parent / "assets"
+ 
+ NUM_ARM_JOINTS = 7
+ NUM_FINGERS = 2
+@@ -28,7 +28,13 @@ class PandaPickCubeEnv:
+     """
+ 
+     def __init__(self, render_mode: Optional[str] = None):
+-        self.model = mujoco.MjModel.from_xml_path(SCENE_XML)
++        scene = (ASSETS / "scene.xml").read_text(encoding="utf-8")
++        assets = {
++            path.name: path.read_bytes()
++            for path in ASSETS.iterdir()
++            if path.suffix in {".obj", ".stl", ".xml"}
++        }
++        self.model = mujoco.MjModel.from_xml_string(scene, assets)
+         self.data = mujoco.MjData(self.model)
+         self.renderer = mujoco.renderer.Renderer(self.model, height=OBS_SIZE, width=OBS_SIZE)
+ 
+diff --git a/expert_scripted.py b/expert_scripted.py
+index 593aeb9..46d1cd5 100644
+--- a/expert_scripted.py
++++ b/expert_scripted.py
+@@ -37,7 +37,7 @@ class ScriptedExpert:
+         R = self.d.xmat[self.hand_id].reshape(3, 3)
+         return self.d.xpos[self.hand_id] + R @ np.array([0.0, 0.0, self.GRASP_L])
+ 
+-    def _ik_delta(self, gp_target, gain=3.0, damp=0.12, rot_gain=0.6):
++    def joint_deltas(self, gp_target, gain=3.0, damp=0.12, rot_gain=0.6):
+         """6-DOF DLS IK: ведёт грасп-точку к gp_target, удерживая ориентацию гриппера."""
+         R = self.d.xmat[self.hand_id].reshape(3, 3)
+         point = self.d.xpos[self.hand_id] + R @ np.array([0.0, 0.0, self.GRASP_L])
+@@ -77,25 +77,25 @@ class ScriptedExpert:
+                 tgt = np.array([target[0], target[1], self.HOLD_Z])
+             else:
+                 tgt = np.array([target[0], target[1], target[2]])
+-            a[:7] = self._ik_delta(tgt); a[7] = grip_closed
++            a[:7] = self.joint_deltas(tgt); a[7] = grip_closed
+         else:
+             # (пере)захват
+             if fq < 0.012 and (gp[2] - cube[2]) < 0.03:
+                 # гриппер закрыт впустую у куба — переоткрыть и отойти вверх
+                 tgt = np.array([cube[0], cube[1], cube[2] + self.ABOVE])
+-                a[:7] = self._ik_delta(tgt); a[7] = grip_open
++                a[:7] = self.joint_deltas(tgt); a[7] = grip_open
+             elif xy_err > 0.015 or (gp[2] - cube[2]) > self.ABOVE + 0.03:
+                 # не выровнен по XY или слишком высоко — зависнуть над кубом
+                 tgt = np.array([cube[0], cube[1], cube[2] + self.ABOVE])
+-                a[:7] = self._ik_delta(tgt); a[7] = grip_open
++                a[:7] = self.joint_deltas(tgt); a[7] = grip_open
+             elif (gp[2] - cube[2]) > 0.012:
+                 # выровнен — спуск к центру куба (XY продолжает трекаться)
+                 tgt = np.array([cube[0], cube[1], cube[2]])
+-                a[:7] = self._ik_delta(tgt, gain=2.0); a[7] = grip_open
++                a[:7] = self.joint_deltas(tgt, gain=2.0); a[7] = grip_open
+             else:
+                 # на уровне куба и выровнен — закрыть гриппер
+                 tgt = np.array([cube[0], cube[1], cube[2]])
+-                a[:7] = self._ik_delta(tgt, gain=1.5); a[7] = grip_closed
++                a[:7] = self.joint_deltas(tgt, gain=1.5); a[7] = grip_closed
+ 
+         return a
+ 
+diff --git a/model.py b/model.py
+index 60cad3c..3630515 100644
+--- a/model.py
++++ b/model.py
+@@ -12,9 +12,10 @@ class BCPolicy(nn.Module):
+     MLP-декодер предсказывает 8-мерный вектор действия.
+     """
+ 
+-    def __init__(self, action_dim: int = 8, encoder_name: str = "resnet18"):
++    def __init__(self, action_dim: int = 8, encoder_name: str = "resnet18",
++                 pretrained: bool = True):
+         super().__init__()
+-        self.encoder = timm.create_model(encoder_name, pretrained=True, num_classes=0)
++        self.encoder = timm.create_model(encoder_name, pretrained=pretrained, num_classes=0)
+         feature_dim = self.encoder.num_features
+ 
+         self.decoder = nn.Sequential(
+diff --git a/requirements-local.txt b/requirements-local.txt
+new file mode 100644
+index 0000000..742afe8
+--- /dev/null
++++ b/requirements-local.txt
+@@ -0,0 +1,12 @@
++# Для NVIDIA установите CUDA-варианты torch и torchvision перед этим файлом.
++torch==2.10.0
++torchvision==0.25.0
++mujoco==3.11.0
++lerobot==0.4.4
++timm==1.0.28
++numpy==2.2.6
++tensorboard==2.22.0
++matplotlib==3.10.6
++pyarrow>=21
++pytest>=8
++protobuf>=6.33.6,<7
+diff --git a/teleop.py b/teleop.py
+index a78216d..6c0886d 100644
+--- a/teleop.py
++++ b/teleop.py
+@@ -8,6 +8,8 @@
+     python3 teleop.py --demo
+ """
+ import argparse
++import json
++from pathlib import Path
+ import os
+ import signal
+ import sys
+@@ -32,10 +34,13 @@ def parse_args():
+         "--format", choices=["npz", "lerobot"], default="npz",
+         help="Формат сохраняемого датасета",
+     )
+-    parser.add_argument(
++    mode = parser.add_mutually_exclusive_group()
++    mode.add_argument(
+         "--demo", action="store_true",
+         help="Демо-режим: случайные действия, без сохранения",
+     )
++    mode.add_argument("--waypoints", type=Path,
++                      help="Задать точки движения вручную через JSON и пройти их без окна")
+     return parser.parse_args()
+ 
+ 
+@@ -149,7 +154,7 @@ def run_teleop(env, save_dir, output_format):
+     print("  Стрелки ← → ↑ ↓   — перемещение в плоскости")
+     print("  PageUp / PageDown   — вверх/вниз")
+     print("  Пробел              — открыть/закрыть гриппер")
+-    print("  Enter               — сохранить эпизод как успешный")
++    print("  Enter               — сохранить текущую запись")
+     print("  Esc                 — отменить текущую попытку")
+     print(f"  Формат записи        — {output_format}")
+     print()
+@@ -193,9 +198,9 @@ def run_teleop(env, save_dir, output_format):
+                     if controller.save_requested:
+                         if writer is None:
+                             save_npz_episode(
+-                                save_dir, obs_list[:-1], action_list, success=True
++                                save_dir, obs_list[:-1], action_list, success=success
+                             )
+-                        else:
++                        elif success:
+                             save_lerobot_episode(
+                                 writer, obs_list[:-1], state_list[:-1], action_list
+                             )
+@@ -223,13 +228,47 @@ def run_teleop(env, save_dir, output_format):
+             writer.finalize()
+ 
+ 
++def run_waypoints(env, path, save_dir):
++    """Выполняет заданные оператором точки. IK рассчитывает только движение суставов."""
++    from expert_scripted import ScriptedExpert
++
++    command = json.loads(path.read_text(encoding="utf-8"))
++    waypoints = command["waypoints"]
++    if not waypoints or any(point["steps"] < 1 for point in waypoints):
++        raise ValueError("Нужна хотя бы одна точка с положительным числом шагов")
++
++    observation = env.reset(seed=command["seed"])
++    arm = ScriptedExpert(env)
++    frames, actions = [], []
++    done = False
++    for point in waypoints:
++        target = np.asarray(point["position"], dtype=np.float64)
++        grip = 1.0 if point["open"] else -1.0
++        for _ in range(point["steps"]):
++            action = np.append(arm.joint_deltas(target), grip).astype(np.float32)
++            frames.append(observation)
++            actions.append(action)
++            observation, success, done = env.step(action)
++            if done:
++                break
++        if done:
++            break
++
++    save_npz_episode(save_dir, frames, actions, success)
++    print(f"Точки: {len(waypoints)} | Шаги: {len(actions)} | Успех: {int(success)}")
++
++
+ def main():
+     args = parse_args()
+     env = PandaPickCubeEnv()
+     env.reset(seed=0)
+ 
+     try:
+-        if args.demo:
++        if args.waypoints:
++            if args.format != "npz":
++                raise ValueError("Для записи движения по точкам используйте NPZ")
++            run_waypoints(env, args.waypoints, args.save_dir)
++        elif args.demo:
+             run_demo(env)
+         else:
+             run_teleop(env, args.save_dir, args.format)
