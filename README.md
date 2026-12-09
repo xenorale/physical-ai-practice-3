@@ -12,7 +12,7 @@
 | bc_10k | 47 из 50 | 94% |
 | Опорная политика | 49 из 50 | 98% |
 
-См. [отчёт](REPORT.md), [графики MSE](results/loss.png) и [исходные результаты](results/summary.json).
+См. [отчёт](REPORT.md), [графики MSE](results/loss.png) и [исходные результаты](results/summary.json). Отдельно описаны [сложности локального запуска и проверка со сменой цвета](CHECKS.md).
 
 ![Пять кадров и команды из демонстрационного эпизода](results/demo.png)
 
@@ -26,7 +26,9 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-local.txt
 ```
 
-Архивы датасетов, весов и TensorBoard лежат в [релизе](https://github.com/xenorale/physical-ai-practice-3/releases/tag/practice-3). Распакуйте их в корень проекта.
+В [релизе](https://github.com/xenorale/physical-ai-practice-3/releases/tag/practice-3) есть submission.zip. Внутри код, отчёты, результаты и лучшие веса для запуска всех трёх политик.
+
+Для повторного обучения, просмотра TensorBoard и проверки последних чекпоинтов распакуйте datasets.zip и models-and-logs.zip в корень проекта. Для запуска политик достаточно submission.zip.
 
 ```powershell
 .\.venv\Scripts\python visualize_episode.py results/demo.npz

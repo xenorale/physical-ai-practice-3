@@ -1,0 +1,31 @@
+model,cube_color,seed,success,steps,diagnostic
+bc_1k,green,942082305,1,70,success
+bc_1k,green,1145077126,1,51,success
+bc_1k,green,1773871898,1,71,success
+bc_1k,green,1980789688,1,96,success
+bc_1k,green,2047133773,1,227,success
+bc_1k,blue,942082305,0,600,cube dropped after lift
+bc_1k,blue,1145077126,0,600,cube dropped after lift
+bc_1k,blue,1773871898,0,600,cube not lifted
+bc_1k,blue,1980789688,0,600,cube not lifted
+bc_1k,blue,2047133773,0,600,cube not lifted
+bc_10k,green,942082305,1,138,success
+bc_10k,green,1145077126,1,149,success
+bc_10k,green,1773871898,1,82,success
+bc_10k,green,1980789688,1,100,success
+bc_10k,green,2047133773,0,600,cube dropped after lift
+bc_10k,blue,942082305,1,242,success
+bc_10k,blue,1145077126,0,600,cube dropped after lift
+bc_10k,blue,1773871898,0,600,cube not lifted
+bc_10k,blue,1980789688,0,600,cube dropped after lift
+bc_10k,blue,2047133773,0,600,cube dropped after lift
+rl_expert,green,942082305,1,20,success
+rl_expert,green,1145077126,1,19,success
+rl_expert,green,1773871898,1,32,success
+rl_expert,green,1980789688,1,33,success
+rl_expert,green,2047133773,1,27,success
+rl_expert,blue,942082305,1,20,success
+rl_expert,blue,1145077126,1,19,success
+rl_expert,blue,1773871898,1,32,success
+rl_expert,blue,1980789688,1,33,success
+rl_expert,blue,2047133773,1,27,success
